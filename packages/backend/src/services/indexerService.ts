@@ -3,7 +3,7 @@ import { CONTRACT_ID, DEPLOYMENT_LEDGER } from '../config/env.js';
 import { stellarService } from './stellarService.js';
 import { prisma } from './db.js';
 import { invalidateOnFundingEvent, invalidateOnTransactionEvent } from './cacheInvalidation.js';
-import { emitSSEEvent } from './sse.js';
+import { publishEvent } from './eventStream.js';
 import { webhookService } from './webhookService.js';
 import { txHashFilter } from './txHashFilter.js';
 import { logger } from '../utils/logger.js';
@@ -169,7 +169,7 @@ export class IndexerService {
         const payoutEvent = event as PayoutAllocatedEvent;
         walletAddress = payoutEvent.maintainer;
         volumeUSD = BigInt(payoutEvent.amount);
-        emitSSEEvent('payout_allocated', {
+        await publishEvent('payout_allocated', {
           orgId: payoutEvent.orgId,
           maintainer: payoutEvent.maintainer,
           amountStroops: payoutEvent.amount,
@@ -194,7 +194,7 @@ export class IndexerService {
         const claimEvent = event as PayoutClaimedEvent;
         walletAddress = claimEvent.maintainer;
         volumeUSD = BigInt(claimEvent.amount);
-        emitSSEEvent('payout_claimed', {
+        await publishEvent('payout_claimed', {
           maintainer: claimEvent.maintainer,
           amountStroops: claimEvent.amount,
           amountXlm: stroopsToXlm(claimEvent.amount),
@@ -213,7 +213,7 @@ export class IndexerService {
         volumeUSD = BigInt(fundEvent.amount);
 
         // Emit SSE for real-time UI updates
-        emitSSEEvent('funds_deposited', {
+        await publishEvent('funds_deposited', {
           orgId: fundEvent.orgId,
           from: fundEvent.from,
           amountStroops: fundEvent.amount,
@@ -244,13 +244,13 @@ export class IndexerService {
       }
       case 'OrgRegistered': {
         walletAddress = event.orgId;
-        emitSSEEvent('org_registered', { orgId: event.orgId, ledger: event.ledger, txHash: event.txHash });
+        await publishEvent('org_registered', { orgId: event.orgId, ledger: event.ledger, txHash: event.txHash });
         break;
       }
       case 'MaintainerAdded': {
         const maintainerEvent = event as MaintainerAddedEvent;
         walletAddress = maintainerEvent.maintainer;
-        emitSSEEvent('maintainer_added', { orgId: maintainerEvent.orgId, maintainer: maintainerEvent.maintainer, ledger: maintainerEvent.ledger, txHash: maintainerEvent.txHash });
+        await publishEvent('maintainer_added', { orgId: maintainerEvent.orgId, maintainer: maintainerEvent.maintainer, ledger: maintainerEvent.ledger, txHash: maintainerEvent.txHash });
         await prisma.maintainer.upsert({
           where: { address: maintainerEvent.maintainer },
           update: { orgId: maintainerEvent.orgId },
@@ -260,22 +260,22 @@ export class IndexerService {
       }
       case 'ProtocolPaused': {
         walletAddress = event.protocolAdmin;
-        emitSSEEvent('protocol_paused', { protocolAdmin: event.protocolAdmin, ledger: event.ledger, txHash: event.txHash });
+        await publishEvent('protocol_paused', { protocolAdmin: event.protocolAdmin, ledger: event.ledger, txHash: event.txHash });
         break;
       }
       case 'ProtocolUnpaused': {
         walletAddress = event.protocolAdmin;
-        emitSSEEvent('protocol_unpaused', { protocolAdmin: event.protocolAdmin, ledger: event.ledger, txHash: event.txHash });
+        await publishEvent('protocol_unpaused', { protocolAdmin: event.protocolAdmin, ledger: event.ledger, txHash: event.txHash });
         break;
       }
       case 'Initialized': {
         walletAddress = event.protocolAdmin;
-        emitSSEEvent('contract_initialized', { token: event.token, protocolAdmin: event.protocolAdmin, ledger: event.ledger, txHash: event.txHash });
+        await publishEvent('contract_initialized', { token: event.token, protocolAdmin: event.protocolAdmin, ledger: event.ledger, txHash: event.txHash });
         break;
       }
       case 'ContractUpgraded': {
         walletAddress = event.protocolAdmin;
-        emitSSEEvent('contract_upgraded', { protocolAdmin: event.protocolAdmin, newWasmHash: event.newWasmHash, ledger: event.ledger, txHash: event.txHash });
+        await publishEvent('contract_upgraded', { protocolAdmin: event.protocolAdmin, newWasmHash: event.newWasmHash, ledger: event.ledger, txHash: event.txHash });
         break;
       }
     }

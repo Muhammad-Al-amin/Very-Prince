@@ -18,6 +18,7 @@ import { apiKeyRoutes } from './routes/apiKeys.js';
 import { exportRoutes } from './routes/export.js';
 import { analyticsRoutes } from './routes/analytics.js';
 import { indexerService } from './services/indexerService.js';
+import { eventStreamConsumer } from './services/eventStream.js';
 import { notificationController } from './controllers/notificationController.js';
 import { configureTRPC } from './trpc/server.js';
 import { createUwsGateway } from './ws/uwsGateway.js';
@@ -167,6 +168,7 @@ let recoveryJob: cron.ScheduledTask | null = null;
 try {
   await server.listen({ port: SERVER_PORT, host: SERVER_HOST });
   server.log.info('Very-prince backend listening on http://' + SERVER_HOST + ':' + SERVER_PORT);
+  await eventStreamConsumer.start();
   indexerService.start();
 
   // Start the Saga recovery worker to check for stalled/timed out transactions every minute
@@ -190,6 +192,7 @@ try {
       recoveryJob = null;
     }
     indexerService.stop();
+    await eventStreamConsumer.stop();
     await webhookWorker.stop();
     uwsApp.close();
     server.close(() => { server.log.info('Server closed'); process.exit(0); });
