@@ -56,6 +56,29 @@ semantics while keeping per-instance delivery tracking and acknowledgement.
 Set `INSTANCE_ID` to a stable value (for example the ECS task ID) so a
 restarted instance reuses its own group instead of creating a new one.
 
+## Benchmark
+
+`packages/backend/scripts/bench-event-stream.ts` spawns N consumers, each with
+its own group (mirroring N Fastify instances), publishes M events, and reports
+end-to-end latency, per-group delivery counts and pending-entry counts:
+
+```bash
+npx tsx scripts/bench-event-stream.ts <events> <instances>
+```
+
+Measured against `redis:7-alpine` on a single container (publisher, consumers
+and Redis all local):
+
+| events | instances | deliveries | p50 | p95 | p99 | max | pending |
+|---|---|---|---|---|---|---|---|
+| 2,000 | 4 | 8,000 | 2 ms | 5 ms | 7 ms | 14 ms | 0 per group |
+| 20,000 | 8 | 160,000 | 2 ms | 5 ms | 8 ms | 18 ms | 0 per group |
+
+The 20k/8 run left the stream at 10,003 entries against `MAXLEN ~ 10000`,
+confirming the cap holds under sustained load. The benchmark publishes
+sequentially (one awaited `XADD` at a time), so its ~800 events/s is a
+publisher round-trip limit, not a Redis fan-out limit.
+
 ## Operational checks
 
 ```bash
